@@ -2,7 +2,6 @@ package zabbix
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 
 	"github.com/yakumo-saki/zabbix-getter/ylog"
@@ -50,21 +49,17 @@ type HistoryResult struct {
 func (c *Client) GetHistory(url string, token string, itemId string) (HistoryResult, error) {
 	var logger = ylog.GetLogger()
 
-	jsonTemplate := `{
-		"jsonrpc": "2.0",
-		"method": "history.get",
-		"params": {
-			"output": "extend",
-			"history": 0,
-			"itemids": "%s",
-			"sortfield": "clock",
-			"sortorder": "DESC",
-			"limit": 1
-		},
-		"auth": "%s",
-		"id": 3
-	}`
-	jsonStr := fmt.Sprintf(jsonTemplate, itemId, token)
+	jsonStr, err := marshalAPIRequest("history.get", map[string]interface{}{
+		"output":   "extend",
+		"history":  0,
+		"itemids":  itemId,
+		"sortfield": "clock",
+		"sortorder": "DESC",
+		"limit":    1,
+	}, token, 3)
+	if err != nil {
+		return HistoryResult{}, &ZabbixError{Msg: "Error while creating API request. (history.get)", Err: err}
+	}
 
 	logger.T("Request\n", jsonStr)
 

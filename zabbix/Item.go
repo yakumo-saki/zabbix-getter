@@ -2,7 +2,6 @@ package zabbix
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 
 	"github.com/yakumo-saki/zabbix-getter/ylog"
@@ -102,29 +101,14 @@ type ItemResult struct {
 func (c *Client) GetItem(hostId string, itemname string) (ItemResult, error) {
 	var logger = ylog.GetLogger()
 
-	jsonTemplate := `
-	{
-		"jsonrpc": "2.0",
-		"method": "item.get",
-		"params": {
-			"output": [
-				"itemid",
-				"hostid",
-				"key_",
-				"name",
-				"lastvalue",
-				"lastclock",
-				"units"
-			],
-			"search": {
-				"key_": "%s"
-			},
-			"hostids": ["%s"]
-		},
-		"auth": "%s",
-		"id": 3
-	}`
-	jsonStr := fmt.Sprintf(jsonTemplate, itemname, hostId, c.Token)
+	jsonStr, err := marshalAPIRequest("item.get", map[string]interface{}{
+		"output": []string{"itemid", "hostid", "key_", "name", "lastvalue", "lastclock", "units"},
+		"search": map[string]string{"key_": itemname},
+		"hostids": []string{hostId},
+	}, c.Token, 3)
+	if err != nil {
+		return ItemResult{}, &ZabbixError{Msg: "Error while creating API request. (item.get)", Err: err}
+	}
 
 	logger.T("Request\n", jsonStr)
 

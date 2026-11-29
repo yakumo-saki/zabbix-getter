@@ -51,9 +51,10 @@ func (c *Client) Init() {
 // Logout from zabbix
 func (c *Client) Logout() error {
 	var logger = ylog.GetLogger()
-	jsonTemplate := `{"jsonrpc": "2.0","method": "user.logout","params": [],"id": 9999,"auth":"%s"}`
-
-	jsonStr := fmt.Sprintf(jsonTemplate, c.Token)
+	jsonStr, err := marshalAPIRequest("user.logout", []interface{}{}, c.Token, 9999)
+	if err != nil {
+		return &ZabbixError{Msg: "Error while creating API request. (user.logout)", Err: err}
+	}
 	logger.T("Sending", jsonStr)
 
 	req, _ := http.NewRequest("POST", c.Url, bytes.NewBuffer([]byte(jsonStr)))

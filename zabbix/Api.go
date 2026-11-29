@@ -2,8 +2,8 @@ package zabbix
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/yakumo-saki/zabbix-getter/ylog"
@@ -38,17 +38,38 @@ func (c *Client) PostApi(jsonStr string) (*http.Response, error) {
 
 func RemoveAuth(jsonStr string) string {
 	var logger = ylog.GetLogger()
-	logger.T(jsonStr)
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(jsonStr), &payload); err != nil {
+		logger.E("Could not parse API request while removing auth: ", err)
+		return jsonStr
+	}
+	delete(payload, "auth")
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		logger.E("Could not encode API request while removing auth: ", err)
+		return jsonStr
+	}
+	return string(encoded)
+}
 
-	re := regexp.MustCompile(`"auth":\s?".*",?`)
-	logger.T("Removing: '" + re.String() + "'")
+func marshalAPIRequest(method string, params interface{}, auth interface{}, id int) (string, error) {
+	request := struct {
+		JSONRPC string      `json:"jsonrpc"`
+		Method  string      `json:"method"`
+		Params  interface{} `json:"params"`
+		Auth    interface{} `json:"auth,omitempty"`
+		ID      int         `json:"id"`
+	}{
+		JSONRPC: "2.0",
+		Method:  method,
+		Params:  params,
+		Auth:    auth,
+		ID:      id,
+	}
 
-	payload := jsonStr
-	payload = re.ReplaceAllString(payload, "")
-	// payload = strings.ReplaceAll(payload, auth+",", "")
-	// payload = strings.ReplaceAll(payload, auth, "")
-
-	logger.T(payload)
-
-	return payload
+	encoded, err := json.Marshal(request)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
 }

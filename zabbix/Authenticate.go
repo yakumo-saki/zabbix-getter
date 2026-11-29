@@ -58,14 +58,13 @@ func (c *Client) Authenticate() error {
 func (c *Client) AuthenticateApi(url string, username string, password string) (string, int, error) {
 	var logger = ylog.GetLogger()
 
-	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, username params is username
-	var jsonTemplate string
-	if c.IsBefore54() {
-		jsonTemplate = `{"jsonrpc":"2.0","method":"user.login","params":{"username":"%s","password":"%s"},"id":1}`
-	} else {
-		jsonTemplate = `{"jsonrpc":"2.0","method":"user.login","params":{"username":"%s","password":"%s"},"id":1}`
+	jsonStr, err := marshalAPIRequest("user.login", map[string]string{
+		"username": username,
+		"password": password,
+	}, nil, 1)
+	if err != nil {
+		return "", -1, err
 	}
-	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
 
 	resp, err := c.PostApi(jsonStr)
 	if err != nil {
@@ -98,9 +97,13 @@ func (c *Client) AuthenticateApi(url string, username string, password string) (
 func AuthenticateAfter54(url string, username string, password string) (string, int, error) {
 	var logger = ylog.GetLogger()
 
-	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, username params is username
-	jsonTemplate := `{"jsonrpc":"2.0","method":"user.login","params":{"username":"%s","password":"%s"},"id":1}`
-	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
+	jsonStr, err := marshalAPIRequest("user.login", map[string]string{
+		"username": username,
+		"password": password,
+	}, nil, 1)
+	if err != nil {
+		return "", -1, err
+	}
 
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer([]byte(jsonStr)))
 	req.Header.Set("Content-Type", "application/json")
@@ -137,9 +140,13 @@ func AuthenticateAfter54(url string, username string, password string) (string, 
 func AuthenticateBefore54(url string, username string, password string) (string, int, error) {
 	var logger = ylog.GetLogger()
 
-	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, user params is username
-	jsonTemplate := `{"jsonrpc":"2.0","method":"user.login","params":{"user":"%s","password":"%s"},"id":1, "auth": null}`
-	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
+	jsonStr, err := marshalAPIRequest("user.login", map[string]string{
+		"user":     username,
+		"password": password,
+	}, json.RawMessage("null"), 1)
+	if err != nil {
+		return "", -1, err
+	}
 	logger.T("Sending", jsonStr) // htmlをstringで取得
 
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer([]byte(jsonStr)))
