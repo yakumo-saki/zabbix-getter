@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 
+	version "github.com/hashicorp/go-version"
 	"github.com/yakumo-saki/zabbix-getter/ylog"
 )
 
@@ -88,16 +89,36 @@ func (c *Client) IsBefore54() bool {
 	if !c.IsInitialized() {
 		panic("not intiialized!")
 	}
-	limitVer := "5.4.0"
-	return limitVer < c.VersionString
+	comparison, err := compareVersions(c.VersionString, "5.4.0")
+	if err != nil {
+		ylog.GetLogger().W("Could not parse Zabbix version: ", c.VersionString)
+		return false
+	}
+	return comparison < 0
 }
 
 func (c *Client) IsAfter70() bool {
 	if !c.IsInitialized() {
 		panic("not intiialized!")
 	}
-	limitVer := "7.0.0"
-	return limitVer <= c.VersionString
+	comparison, err := compareVersions(c.VersionString, "7.0.0")
+	if err != nil {
+		ylog.GetLogger().W("Could not parse Zabbix version: ", c.VersionString)
+		return false
+	}
+	return comparison >= 0
+}
+
+func compareVersions(left string, right string) (int, error) {
+	leftVersion, err := version.NewVersion(left)
+	if err != nil {
+		return 0, err
+	}
+	rightVersion, err := version.NewVersion(right)
+	if err != nil {
+		return 0, err
+	}
+	return leftVersion.Core().Compare(rightVersion.Core()), nil
 }
 
 func (c *Client) IsInitialized() bool {
