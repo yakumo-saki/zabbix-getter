@@ -118,7 +118,7 @@ func AuthenticateAfter54(url string, username string, password string) (string, 
 
 	// check authorize success
 	if decode_data.Error.Code != 0 {
-		return "", -1, fmt.Errorf("login failed: error %d %s", decode_data.Error.Code, decode_data.Error.Data)
+		return "", decode_data.Error.Code, fmt.Errorf("login failed: error %d %s", decode_data.Error.Code, decode_data.Error.Data)
 	}
 
 	// 表示
@@ -131,7 +131,7 @@ func AuthenticateBefore54(url string, username string, password string) (string,
 	var logger = ylog.GetLogger()
 
 	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, user params is username
-	jsonTemplate := `{"jsonrpc":"2.0","method":"user.login","params":{"user":"%s","password":"%s"},"id":1, auth: null}`
+	jsonTemplate := `{"jsonrpc":"2.0","method":"user.login","params":{"user":"%s","password":"%s"},"id":1, "auth": null}`
 	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
 	logger.T("Sending", jsonStr) // htmlをstringで取得
 
