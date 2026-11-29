@@ -65,23 +65,13 @@ type hostResult struct {
 func (c *Client) GetHostId(hostname string) (string, error) {
 	var logger = ylog.GetLogger()
 
-	jsonTemplate := `
-	{
-		"jsonrpc": "2.0",
-		"method": "host.get",
-		"params": {
-			"output": [
-				"hostid",
-				"host"
-			]
-			,"filter": {
-				"host": "%s"
-			}
-		},
-		"auth": "%s",
-		"id": 2
-	}`
-	jsonStr := fmt.Sprintf(jsonTemplate, hostname, c.Token)
+	jsonStr, err := marshalAPIRequest("host.get", map[string]interface{}{
+		"output": []string{"hostid", "host"},
+		"filter": map[string]string{"host": hostname},
+	}, c.Token, 2)
+	if err != nil {
+		return "", &ZabbixError{Msg: "Error while creating API request. (host.get)", Err: err}
+	}
 
 	resp, err := c.PostApi(jsonStr)
 	if err != nil {
