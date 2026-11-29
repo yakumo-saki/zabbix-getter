@@ -22,18 +22,24 @@ func (c *Client) GetZabbixVersion() (string, *ZabbixError) {
 	var logger = ylog.GetLogger()
 	payload := `{"jsonrpc": "2.0","method": "apiinfo.version","params": [] ,"id": 0}`
 
-	req, _ := http.NewRequest("POST", c.Url, bytes.NewBuffer([]byte(payload)))
+	req, err := http.NewRequest("POST", c.Url, bytes.NewBuffer([]byte(payload)))
+	if err != nil {
+		return "", &ZabbixError{Msg: "Error while creating API request. (apiinfo.version)", Err: err}
+	}
 	req.Header.Set("Content-Type", "application/json")
 
 	client := new(http.Client)
 	resp, err := client.Do(req)
 	if err != nil {
-		panic("zabbix response is not expected at (apiinfo.version)")
+		return "", &ZabbixError{Msg: "Error while API request. (apiinfo.version)", Err: err}
 	}
 
-	byteArray, _ := io.ReadAll(resp.Body)
+	defer resp.Body.Close()
+	byteArray, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return "", &ZabbixError{Msg: "Error while reading API response. (apiinfo.version)", Err: err}
+	}
 	logger.T("Response\n", redactJSONSecrets(byteArray, false))
-	resp.Body.Close()
 
 	// parse JSON
 	var decode_data apiInfoApiResult
