@@ -61,7 +61,7 @@ func (c *Client) GetHistory(url string, token string, itemId string) (HistoryRes
 		return HistoryResult{}, &ZabbixError{Msg: "Error while creating API request. (history.get)", Err: err}
 	}
 
-	logger.T("Request\n", jsonStr)
+	logger.T("Request\n", redactJSONSecrets([]byte(jsonStr), false))
 
 	resp, err := c.PostApi(jsonStr)
 	if err != nil {
@@ -73,14 +73,14 @@ func (c *Client) GetHistory(url string, token string, itemId string) (HistoryRes
 
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response\n", string(byteArray)) // htmlをstringで取得
+	logger.T("Response\n", redactJSONSecrets(byteArray, false))
 
 	// parse JSON
 	var decode_data GetHistoryApiResult
 	if err := json.Unmarshal(byteArray, &decode_data); err != nil {
 		logger.D(err)
-		logger.D(string(byteArray))
-		return HistoryResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+		logger.D(redactJSONSecrets(byteArray, false))
+		return HistoryResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + redactJSONSecrets(byteArray, false), Err: err}
 	}
 	if decode_data.Error.Code != 0 {
 		return HistoryResult{}, &ZabbixError{Msg: decode_data.Error.Error()}

@@ -50,7 +50,7 @@ func (c *Client) Authenticate() error {
 	}
 
 	c.Token = result
-	logger.D("Got authenticated: " + result)
+	logger.D("Authentication succeeded")
 	return nil
 }
 
@@ -75,7 +75,7 @@ func (c *Client) AuthenticateApi(url string, username string, password string) (
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray)) // htmlをstringで取得
+	logger.T("Response", redactJSONSecrets(byteArray, true))
 
 	// parse JSON
 	var decode_data authenticateResult
@@ -118,7 +118,7 @@ func AuthenticateAfter54(url string, username string, password string) (string, 
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray)) // htmlをstringで取得
+	logger.T("Response", redactJSONSecrets(byteArray, true))
 
 	// parse JSON
 	var decode_data authenticateResult
@@ -147,7 +147,7 @@ func AuthenticateBefore54(url string, username string, password string) (string,
 	if err != nil {
 		return "", -1, err
 	}
-	logger.T("Sending", jsonStr) // htmlをstringで取得
+	logger.T("Sending", redactJSONSecrets([]byte(jsonStr), false))
 
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer([]byte(jsonStr)))
 	req.Header.Set("Content-Type", "application/json")
@@ -162,7 +162,7 @@ func AuthenticateBefore54(url string, username string, password string) (string,
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray)) // htmlをstringで取得
+	logger.T("Response", redactJSONSecrets(byteArray, true))
 
 	// parse JSON
 	var decode_data authenticateResult

@@ -32,15 +32,15 @@ func (c *Client) GetZabbixVersion() (string, *ZabbixError) {
 	}
 
 	byteArray, _ := io.ReadAll(resp.Body)
-	logger.T("Response\n", string(byteArray))
+	logger.T("Response\n", redactJSONSecrets(byteArray, false))
 	resp.Body.Close()
 
 	// parse JSON
 	var decode_data apiInfoApiResult
 	if err := json.Unmarshal(byteArray, &decode_data); err != nil {
 		logger.D(err)
-		logger.E(string(byteArray))
-		return "", &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+		logger.E(redactJSONSecrets(byteArray, false))
+		return "", &ZabbixError{Msg: "Error while parsing json.\n" + redactJSONSecrets(byteArray, false), Err: err}
 	}
 	if decode_data.Error.Code != 0 {
 		return "", &ZabbixError{Msg: decode_data.Error.Error()}
