@@ -55,7 +55,7 @@ func (c *Client) Logout() error {
 	if err != nil {
 		return &ZabbixError{Msg: "Error while creating API request. (user.logout)", Err: err}
 	}
-	logger.T("Sending", jsonStr)
+	logger.T("Sending", redactJSONSecrets([]byte(jsonStr), false))
 
 	req, _ := http.NewRequest("POST", c.Url, bytes.NewBuffer([]byte(jsonStr)))
 	req.Header.Set("Content-Type", "application/json")
@@ -70,7 +70,7 @@ func (c *Client) Logout() error {
 	// {"jsonrpc": "2.0", "result": true, "id": 9999 }
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray))
+	logger.T("Response", redactJSONSecrets(byteArray, false))
 
 	// parse JSON
 	var decode_data logoutResult

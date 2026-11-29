@@ -110,7 +110,7 @@ func (c *Client) GetItem(hostId string, itemname string) (ItemResult, error) {
 		return ItemResult{}, &ZabbixError{Msg: "Error while creating API request. (item.get)", Err: err}
 	}
 
-	logger.T("Request\n", jsonStr)
+	logger.T("Request\n", redactJSONSecrets([]byte(jsonStr), false))
 
 	resp, err := c.PostApi(jsonStr)
 	if err != nil {
@@ -121,14 +121,14 @@ func (c *Client) GetItem(hostId string, itemname string) (ItemResult, error) {
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response\n", string(byteArray)) // htmlをstringで取得
+	logger.T("Response\n", redactJSONSecrets(byteArray, false))
 
 	// parse JSON
 	var decode_data GetItemApiResult
 	if err := json.Unmarshal(byteArray, &decode_data); err != nil {
 		logger.D(err)
-		logger.E(string(byteArray))
-		return ItemResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+		logger.E(redactJSONSecrets(byteArray, false))
+		return ItemResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + redactJSONSecrets(byteArray, false), Err: err}
 	}
 	if decode_data.Error.Code != 0 {
 		return ItemResult{}, &ZabbixError{Msg: decode_data.Error.Error()}

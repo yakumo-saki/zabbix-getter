@@ -25,11 +25,7 @@ func (c *Client) PostApi(jsonStr string) (*http.Response, error) {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
 
-	{
-		p := jsonStr
-		p = strings.ReplaceAll(p, c.Password, "<PASSWORD>")
-		logger.T("Request", p) // htmlをstringで取得
-	}
+	logger.T("Request", redactJSONSecrets([]byte(jsonStr), false))
 
 	client := new(http.Client)
 	resp, err := client.Do(req)
@@ -72,4 +68,42 @@ func marshalAPIRequest(method string, params interface{}, auth interface{}, id i
 		return "", err
 	}
 	return string(encoded), nil
+}
+
+func redactJSONSecrets(data []byte, redactLoginResult bool) string {
+	var value interface{}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return "<non-JSON payload omitted>"
+	}
+
+	redactJSONValue(value, redactLoginResult)
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return "<JSON payload omitted>"
+	}
+	return string(encoded)
+}
+
+func redactJSONValue(value interface{}, redactLoginResult bool) {
+	switch value := value.(type) {
+	case map[string]interface{}:
+		for key, nested := range value {
+			switch strings.ToLower(key) {
+			case "password", "auth", "token", "authorization":
+				value[key] = "<redacted>"
+			case "result":
+				if redactLoginResult {
+					value[key] = "<redacted>"
+				} else {
+					redactJSONValue(nested, redactLoginResult)
+				}
+			default:
+				redactJSONValue(nested, redactLoginResult)
+			}
+		}
+	case []interface{}:
+		for _, nested := range value {
+			redactJSONValue(nested, redactLoginResult)
+		}
+	}
 }
