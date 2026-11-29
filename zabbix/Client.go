@@ -36,17 +36,17 @@ func NewClient(url string, user string, password string) *Client {
 }
 
 // Initialize
-func (c *Client) Init() {
+func (c *Client) Init() error {
 	var logger = ylog.GetLogger()
 
 	ver, err := c.GetZabbixVersion()
 	if err != nil {
-		panic("Could not get zabbix version " + err.Msg)
+		return &ZabbixError{Msg: "Could not get Zabbix version: " + err.Error(), Err: err}
 	}
 
 	logger.D("Got zabbix version: " + ver)
 	c.VersionString = ver
-
+	return nil
 }
 
 // Logout from zabbix

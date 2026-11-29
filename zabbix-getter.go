@@ -40,7 +40,11 @@ func main() {
 	// main
 	zabbix := zabbix.NewClient(cfg.Url, cfg.Username, cfg.Password)
 
-	zabbix.Init()
+	if initerr := zabbix.Init(); initerr != nil {
+		logger.F(initerr)
+		os.Exit(15)
+		return
+	}
 
 	autherr := zabbix.Authenticate()
 	if autherr != nil {
