@@ -52,7 +52,7 @@ import (
 type hostApiResult struct {
 	Jsonrpc string
 	Result  []hostResult `json:",omitempty"`
-	Error   string
+	Error   zabbixError
 	Id      int
 }
 
@@ -101,6 +101,9 @@ func (c *Client) GetHostId(hostname string) (string, error) {
 		logger.D(err)
 		logger.E(string(byteArray))
 		return "", &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+	}
+	if decode_data.Error.Code != 0 {
+		return "", &ZabbixError{Msg: decode_data.Error.Error()}
 	}
 
 	// TODO error when multiple or no host returned

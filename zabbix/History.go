@@ -35,7 +35,7 @@ import (
 type GetHistoryApiResult struct {
 	Jsonrpc string
 	Result  []HistoryResult `json:",omitempty"`
-	Error   string
+	Error   zabbixError
 	Id      int
 }
 
@@ -86,6 +86,9 @@ func (c *Client) GetHistory(url string, token string, itemId string) (HistoryRes
 		logger.D(err)
 		logger.D(string(byteArray))
 		return HistoryResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+	}
+	if decode_data.Error.Code != 0 {
+		return HistoryResult{}, &ZabbixError{Msg: decode_data.Error.Error()}
 	}
 
 	// 表示
