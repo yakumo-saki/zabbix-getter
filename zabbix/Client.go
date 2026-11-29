@@ -6,9 +6,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
-	"strings"
 
+	version "github.com/hashicorp/go-version"
 	"github.com/yakumo-saki/zabbix-getter/ylog"
 )
 
@@ -111,58 +110,15 @@ func (c *Client) IsAfter70() bool {
 }
 
 func compareVersions(left string, right string) (int, error) {
-	leftParts, err := parseVersion(left)
+	leftVersion, err := version.NewVersion(left)
 	if err != nil {
 		return 0, err
 	}
-	rightParts, err := parseVersion(right)
+	rightVersion, err := version.NewVersion(right)
 	if err != nil {
 		return 0, err
 	}
-
-	for i := range leftParts {
-		if leftParts[i] < rightParts[i] {
-			return -1, nil
-		}
-		if leftParts[i] > rightParts[i] {
-			return 1, nil
-		}
-	}
-
-	return 0, nil
-}
-
-func parseVersion(version string) ([3]int, error) {
-	var parts [3]int
-	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
-	versionParts := strings.SplitN(version, ".", 4)
-	if len(versionParts) < 3 {
-		return parts, fmt.Errorf("invalid version %q", version)
-	}
-
-	for i := 0; i < 2; i++ {
-		value, err := strconv.Atoi(versionParts[i])
-		if err != nil || value < 0 {
-			return parts, fmt.Errorf("invalid version %q", version)
-		}
-		parts[i] = value
-	}
-
-	patch := versionParts[2]
-	digitCount := 0
-	for digitCount < len(patch) && patch[digitCount] >= '0' && patch[digitCount] <= '9' {
-		digitCount++
-	}
-	if digitCount == 0 {
-		return parts, fmt.Errorf("invalid version %q", version)
-	}
-	value, err := strconv.Atoi(patch[:digitCount])
-	if err != nil {
-		return parts, fmt.Errorf("invalid version %q", version)
-	}
-	parts[2] = value
-
-	return parts, nil
+	return leftVersion.Core().Compare(rightVersion.Core()), nil
 }
 
 func (c *Client) IsInitialized() bool {
