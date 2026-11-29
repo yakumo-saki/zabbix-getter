@@ -111,11 +111,11 @@ func (c *Client) IsAfter70() bool {
 }
 
 func compareVersions(left string, right string) (int, error) {
-	leftParts, leftSuffix, err := parseVersion(left)
+	leftParts, err := parseVersion(left)
 	if err != nil {
 		return 0, err
 	}
-	rightParts, rightSuffix, err := parseVersion(right)
+	rightParts, err := parseVersion(right)
 	if err != nil {
 		return 0, err
 	}
@@ -129,30 +129,21 @@ func compareVersions(left string, right string) (int, error) {
 		}
 	}
 
-	if leftSuffix == rightSuffix {
-		return 0, nil
-	}
-	if leftSuffix == "" {
-		return 1, nil
-	}
-	if rightSuffix == "" {
-		return -1, nil
-	}
-	return strings.Compare(leftSuffix, rightSuffix), nil
+	return 0, nil
 }
 
-func parseVersion(version string) ([3]int, string, error) {
+func parseVersion(version string) ([3]int, error) {
 	var parts [3]int
 	version = strings.TrimPrefix(strings.TrimSpace(version), "v")
 	versionParts := strings.SplitN(version, ".", 4)
 	if len(versionParts) < 3 {
-		return parts, "", fmt.Errorf("invalid version %q", version)
+		return parts, fmt.Errorf("invalid version %q", version)
 	}
 
 	for i := 0; i < 2; i++ {
 		value, err := strconv.Atoi(versionParts[i])
 		if err != nil || value < 0 {
-			return parts, "", fmt.Errorf("invalid version %q", version)
+			return parts, fmt.Errorf("invalid version %q", version)
 		}
 		parts[i] = value
 	}
@@ -163,23 +154,15 @@ func parseVersion(version string) ([3]int, string, error) {
 		digitCount++
 	}
 	if digitCount == 0 {
-		return parts, "", fmt.Errorf("invalid version %q", version)
+		return parts, fmt.Errorf("invalid version %q", version)
 	}
 	value, err := strconv.Atoi(patch[:digitCount])
 	if err != nil {
-		return parts, "", fmt.Errorf("invalid version %q", version)
+		return parts, fmt.Errorf("invalid version %q", version)
 	}
 	parts[2] = value
 
-	suffix := patch[digitCount:]
-	if len(versionParts) == 4 {
-		suffix += "." + versionParts[3]
-	}
-	if buildIndex := strings.IndexByte(suffix, '+'); buildIndex >= 0 {
-		suffix = suffix[:buildIndex]
-	}
-	suffix = strings.TrimPrefix(suffix, "-")
-	return parts, suffix, nil
+	return parts, nil
 }
 
 func (c *Client) IsInitialized() bool {
