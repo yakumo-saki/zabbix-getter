@@ -10,7 +10,7 @@ func CheckConfig(c *ConfigStruct) error {
 		c.Output = "JSON"
 	}
 	if c.Loglevel == "" {
-		c.Output = "WARN"
+		c.Loglevel = "WARN"
 	}
 
 	if c.Username == "" {
