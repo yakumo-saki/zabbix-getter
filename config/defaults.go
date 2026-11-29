@@ -7,6 +7,6 @@ func SetDefaultConfig(c *ConfigStruct) {
 		c.Output = "JSON"
 	}
 	if c.Loglevel == "" {
-		c.Output = "WARN"
+		c.Loglevel = "WARN"
 	}
 }

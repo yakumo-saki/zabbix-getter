@@ -2,7 +2,6 @@ package zabbix
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 
 	"github.com/yakumo-saki/zabbix-getter/ylog"
@@ -35,7 +34,7 @@ import (
 type GetHistoryApiResult struct {
 	Jsonrpc string
 	Result  []HistoryResult `json:",omitempty"`
-	Error   string
+	Error   zabbixError
 	Id      int
 }
 
@@ -50,23 +49,19 @@ type HistoryResult struct {
 func (c *Client) GetHistory(url string, token string, itemId string) (HistoryResult, error) {
 	var logger = ylog.GetLogger()
 
-	jsonTemplate := `{
-		"jsonrpc": "2.0",
-		"method": "history.get",
-		"params": {
-			"output": "extend",
-			"history": 0,
-			"itemids": "%s",
-			"sortfield": "clock",
-			"sortorder": "DESC",
-			"limit": 1
-		},
-		"auth": "%s",
-		"id": 3
-	}`
-	jsonStr := fmt.Sprintf(jsonTemplate, itemId, token)
+	jsonStr, err := marshalAPIRequest("history.get", map[string]interface{}{
+		"output":   "extend",
+		"history":  0,
+		"itemids":  itemId,
+		"sortfield": "clock",
+		"sortorder": "DESC",
+		"limit":    1,
+	}, token, 3)
+	if err != nil {
+		return HistoryResult{}, &ZabbixError{Msg: "Error while creating API request. (history.get)", Err: err}
+	}
 
-	logger.T("Request\n", jsonStr)
+	logger.T("Request\n", redactJSONSecrets([]byte(jsonStr), false))
 
 	resp, err := c.PostApi(jsonStr)
 	if err != nil {
@@ -78,14 +73,17 @@ func (c *Client) GetHistory(url string, token string, itemId string) (HistoryRes
 
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response\n", string(byteArray)) // htmlをstringで取得
+	logger.T("Response\n", redactJSONSecrets(byteArray, false))
 
 	// parse JSON
 	var decode_data GetHistoryApiResult
 	if err := json.Unmarshal(byteArray, &decode_data); err != nil {
 		logger.D(err)
-		logger.D(string(byteArray))
-		return HistoryResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+		logger.D(redactJSONSecrets(byteArray, false))
+		return HistoryResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + redactJSONSecrets(byteArray, false), Err: err}
+	}
+	if decode_data.Error.Code != 0 {
+		return HistoryResult{}, &ZabbixError{Msg: decode_data.Error.Error()}
 	}
 
 	// 表示
