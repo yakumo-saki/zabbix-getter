@@ -2,8 +2,8 @@ package zabbix
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/yakumo-saki/zabbix-getter/ylog"
@@ -25,11 +25,7 @@ func (c *Client) PostApi(jsonStr string) (*http.Response, error) {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
 	}
 
-	{
-		p := jsonStr
-		p = strings.ReplaceAll(p, c.Password, "<PASSWORD>")
-		logger.T("Request", p) // htmlをstringで取得
-	}
+	logger.T("Request", redactJSONSecrets([]byte(jsonStr), false))
 
 	client := new(http.Client)
 	resp, err := client.Do(req)
@@ -38,17 +34,76 @@ func (c *Client) PostApi(jsonStr string) (*http.Response, error) {
 
 func RemoveAuth(jsonStr string) string {
 	var logger = ylog.GetLogger()
-	logger.T(jsonStr)
+	var payload map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(jsonStr), &payload); err != nil {
+		logger.E("Could not parse API request while removing auth: ", err)
+		return jsonStr
+	}
+	delete(payload, "auth")
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		logger.E("Could not encode API request while removing auth: ", err)
+		return jsonStr
+	}
+	return string(encoded)
+}
 
-	re := regexp.MustCompile(`"auth":\s?".*",?`)
-	logger.T("Removing: '" + re.String() + "'")
+func marshalAPIRequest(method string, params interface{}, auth interface{}, id int) (string, error) {
+	request := struct {
+		JSONRPC string      `json:"jsonrpc"`
+		Method  string      `json:"method"`
+		Params  interface{} `json:"params"`
+		Auth    interface{} `json:"auth,omitempty"`
+		ID      int         `json:"id"`
+	}{
+		JSONRPC: "2.0",
+		Method:  method,
+		Params:  params,
+		Auth:    auth,
+		ID:      id,
+	}
 
-	payload := jsonStr
-	payload = re.ReplaceAllString(payload, "")
-	// payload = strings.ReplaceAll(payload, auth+",", "")
-	// payload = strings.ReplaceAll(payload, auth, "")
+	encoded, err := json.Marshal(request)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
+}
 
-	logger.T(payload)
+func redactJSONSecrets(data []byte, redactLoginResult bool) string {
+	var value interface{}
+	if err := json.Unmarshal(data, &value); err != nil {
+		return "<non-JSON payload omitted>"
+	}
 
-	return payload
+	redactJSONValue(value, redactLoginResult)
+	encoded, err := json.Marshal(value)
+	if err != nil {
+		return "<JSON payload omitted>"
+	}
+	return string(encoded)
+}
+
+func redactJSONValue(value interface{}, redactLoginResult bool) {
+	switch value := value.(type) {
+	case map[string]interface{}:
+		for key, nested := range value {
+			switch strings.ToLower(key) {
+			case "password", "auth", "token", "authorization":
+				value[key] = "<redacted>"
+			case "result":
+				if redactLoginResult {
+					value[key] = "<redacted>"
+				} else {
+					redactJSONValue(nested, redactLoginResult)
+				}
+			default:
+				redactJSONValue(nested, redactLoginResult)
+			}
+		}
+	case []interface{}:
+		for _, nested := range value {
+			redactJSONValue(nested, redactLoginResult)
+		}
+	}
 }

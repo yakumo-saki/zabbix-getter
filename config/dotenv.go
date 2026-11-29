@@ -19,7 +19,7 @@ func LoadFromDotConfig() (*ConfigStruct, error) {
 	confdir, configerr := os.UserConfigDir()
 	if configerr != nil {
 		var c ConfigStruct
-		logger.E(os.Stderr, configerr)
+		logger.E(configerr)
 		return &c, configerr
 	}
 
@@ -48,7 +48,7 @@ func LoadFromXDGConfigHomeDir() (*ConfigStruct, error) {
 		cfdir, configerr := os.UserHomeDir()
 		if configerr != nil {
 			var c ConfigStruct
-			logger.E(os.Stderr, configerr)
+			logger.E(configerr)
 			return &c, configerr
 		}
 

@@ -29,6 +29,13 @@ type zabbixError struct {
 	Data    string
 }
 
+func (e zabbixError) Error() string {
+	if e.Data == "" {
+		return fmt.Sprintf("Zabbix API error %d: %s", e.Code, e.Message)
+	}
+	return fmt.Sprintf("Zabbix API error %d: %s: %s", e.Code, e.Message, e.Data)
+}
+
 func (c *Client) Authenticate() error {
 	var logger = ylog.GetLogger()
 	result, errcode, err := AuthenticateAfter54(c.Url, c.User, c.Password)
@@ -43,7 +50,7 @@ func (c *Client) Authenticate() error {
 	}
 
 	c.Token = result
-	logger.D("Got authenticated: " + result)
+	logger.D("Authentication succeeded")
 	return nil
 }
 
@@ -51,14 +58,13 @@ func (c *Client) Authenticate() error {
 func (c *Client) AuthenticateApi(url string, username string, password string) (string, int, error) {
 	var logger = ylog.GetLogger()
 
-	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, username params is username
-	var jsonTemplate string
-	if c.IsBefore54() {
-		jsonTemplate = `{"jsonrpc":"2.0","method":"user.login","params":{"username":"%s","password":"%s"},"id":1}`
-	} else {
-		jsonTemplate = `{"jsonrpc":"2.0","method":"user.login","params":{"username":"%s","password":"%s"},"id":1}`
+	jsonStr, err := marshalAPIRequest("user.login", map[string]string{
+		"username": username,
+		"password": password,
+	}, nil, 1)
+	if err != nil {
+		return "", -1, err
 	}
-	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
 
 	resp, err := c.PostApi(jsonStr)
 	if err != nil {
@@ -69,7 +75,7 @@ func (c *Client) AuthenticateApi(url string, username string, password string) (
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray)) // htmlをstringで取得
+	logger.T("Response", redactJSONSecrets(byteArray, true))
 
 	// parse JSON
 	var decode_data authenticateResult
@@ -91,9 +97,13 @@ func (c *Client) AuthenticateApi(url string, username string, password string) (
 func AuthenticateAfter54(url string, username string, password string) (string, int, error) {
 	var logger = ylog.GetLogger()
 
-	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, username params is username
-	jsonTemplate := `{"jsonrpc":"2.0","method":"user.login","params":{"username":"%s","password":"%s"},"id":1}`
-	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
+	jsonStr, err := marshalAPIRequest("user.login", map[string]string{
+		"username": username,
+		"password": password,
+	}, nil, 1)
+	if err != nil {
+		return "", -1, err
+	}
 
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer([]byte(jsonStr)))
 	req.Header.Set("Content-Type", "application/json")
@@ -108,7 +118,7 @@ func AuthenticateAfter54(url string, username string, password string) (string, 
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray)) // htmlをstringで取得
+	logger.T("Response", redactJSONSecrets(byteArray, true))
 
 	// parse JSON
 	var decode_data authenticateResult
@@ -118,7 +128,7 @@ func AuthenticateAfter54(url string, username string, password string) (string, 
 
 	// check authorize success
 	if decode_data.Error.Code != 0 {
-		return "", -1, fmt.Errorf("login failed: error %d %s", decode_data.Error.Code, decode_data.Error.Data)
+		return "", decode_data.Error.Code, fmt.Errorf("login failed: error %d %s", decode_data.Error.Code, decode_data.Error.Data)
 	}
 
 	// 表示
@@ -130,10 +140,14 @@ func AuthenticateAfter54(url string, username string, password string) (string, 
 func AuthenticateBefore54(url string, username string, password string) (string, int, error) {
 	var logger = ylog.GetLogger()
 
-	// zabbix <= 5.2 username is user, zabbix 5.4 or newer, user params is username
-	jsonTemplate := `{"jsonrpc":"2.0","method":"user.login","params":{"user":"%s","password":"%s"},"id":1, auth: null}`
-	jsonStr := fmt.Sprintf(jsonTemplate, username, password)
-	logger.T("Sending", jsonStr) // htmlをstringで取得
+	jsonStr, err := marshalAPIRequest("user.login", map[string]string{
+		"user":     username,
+		"password": password,
+	}, json.RawMessage("null"), 1)
+	if err != nil {
+		return "", -1, err
+	}
+	logger.T("Sending", redactJSONSecrets([]byte(jsonStr), false))
 
 	req, _ := http.NewRequest("POST", url, bytes.NewBuffer([]byte(jsonStr)))
 	req.Header.Set("Content-Type", "application/json")
@@ -148,7 +162,7 @@ func AuthenticateBefore54(url string, username string, password string) (string,
 	// {"jsonrpc":"2.0","result":"057466f9a6cb65b3d57d9460cc792b9b","id":1}
 	byteArray, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	logger.T("Response", string(byteArray)) // htmlをstringで取得
+	logger.T("Response", redactJSONSecrets(byteArray, true))
 
 	// parse JSON
 	var decode_data authenticateResult
