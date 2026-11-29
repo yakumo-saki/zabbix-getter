@@ -84,7 +84,7 @@ import (
 type GetItemApiResult struct {
 	Jsonrpc string
 	Result  []ItemResult `json:",omitempty"`
-	Error   string
+	Error   zabbixError
 	Id      int
 }
 
@@ -145,6 +145,9 @@ func (c *Client) GetItem(hostId string, itemname string) (ItemResult, error) {
 		logger.D(err)
 		logger.E(string(byteArray))
 		return ItemResult{}, &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+	}
+	if decode_data.Error.Code != 0 {
+		return ItemResult{}, &ZabbixError{Msg: decode_data.Error.Error()}
 	}
 
 	// 表示

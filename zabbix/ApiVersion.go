@@ -12,7 +12,7 @@ import (
 // {     "jsonrpc": "2.0",     "result": "7.0.0",     "id": 1 }
 type apiInfoApiResult struct {
 	Jsonrpc string
-	Error   string
+	Error   zabbixError
 	Id      int
 	Result  string `json:",omitempty"`
 }
@@ -41,6 +41,9 @@ func (c *Client) GetZabbixVersion() (string, *ZabbixError) {
 		logger.D(err)
 		logger.E(string(byteArray))
 		return "", &ZabbixError{Msg: "Error while parsing json.\n" + string(byteArray), Err: err}
+	}
+	if decode_data.Error.Code != 0 {
+		return "", &ZabbixError{Msg: decode_data.Error.Error()}
 	}
 
 	logger.D("Zabbix server version: " + decode_data.Result)

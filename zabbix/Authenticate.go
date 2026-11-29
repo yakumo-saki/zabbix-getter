@@ -29,6 +29,13 @@ type zabbixError struct {
 	Data    string
 }
 
+func (e zabbixError) Error() string {
+	if e.Data == "" {
+		return fmt.Sprintf("Zabbix API error %d: %s", e.Code, e.Message)
+	}
+	return fmt.Sprintf("Zabbix API error %d: %s: %s", e.Code, e.Message, e.Data)
+}
+
 func (c *Client) Authenticate() error {
 	var logger = ylog.GetLogger()
 	result, errcode, err := AuthenticateAfter54(c.Url, c.User, c.Password)
